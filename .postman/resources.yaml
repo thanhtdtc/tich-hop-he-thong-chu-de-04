@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 33910ab3-ccd2-47a9-9817-acfa242b64b6
+
+localResources:
+  collections:
+    - ../finance.postman_collection.json
