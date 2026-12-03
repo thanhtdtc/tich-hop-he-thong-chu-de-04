@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:16
+    container_name: ptit-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: academic_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+      - ptit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d academic_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  academic-api:
+    build: ./academic-api
+    container_name: academic-api
+    environment:
+      ACADEMIC_DB_URL: jdbc:postgresql://db:5432/academic_db
+      ACADEMIC_DB_USERNAME: ${POSTGRES_USER:-app}
+      ACADEMIC_DB_PASSWORD: ${POSTGRES_PASSWORD:-app}
+    ports:
+      - "8081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  finance-api:
+    build: ./finance-api
+    container_name: finance-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/finance_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      FINANCE_DELAY_MS: ${FINANCE_DELAY_MS:-0}
+    ports:
+      - "8082:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  portal-backend:
+    build: ./portal-backend
+    container_name: portal-backend
+    environment:
+      ACADEMIC_URL: http://academic-api:8081
+      FINANCE_URL: http://finance-api:8082
+    ports:
+      - "8080:8080"
+    depends_on:
+      - academic-api
+      - finance-api
+
+  portal-frontend:
+    build: ./portal-frontend
+    container_name: portal-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - portal-backend
+
+volumes:
+  ptit_pgdata:
